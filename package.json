@@ -1,0 +1,30 @@
+{
+  "name": "feihualing-p2p",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "曲水流觞 · 飞花令 — 纯静态 P2P 联机（无后端），AOSP M3E drop-in 主题全盘接入",
+  "scripts": {
+    "dev": "vite --port 3000 --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --port 3000 --host",
+    "lint": "tsc --noEmit",
+    "verify:dropin": "node src/drop-in/verify.mjs",
+    "data": "python3 scripts/build-poem-index.py"
+  },
+  "dependencies": {
+    "@trystero-p2p/mqtt": "0.27.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@trystero-p2p/core": "0.27.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/* 仅最小结构布局：颜色/字体/阴影/动画全部由外部主题层注入（--m3-* 变量）。 */
+:root {
+  color-scheme: light;
+  font-family: system-ui, "WenQuanYi Micro Hei", sans-serif;
+  background: var(--m3-surface, #fdfcff);
+  color: var(--m3-on-surface, #1b1b1f);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.app-shell { display: flex; flex-direction: column; min-height: 100dvh; }
+.app-main { flex: 1; width: min(1100px, 100%); margin: 0 auto; padding: 16px; }
+.app-footer { display: flex; justify-content: space-between; gap: 12px; padding: 10px 18px; font-size: 12px; opacity: .75; }
+
+.top-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 18px; border-bottom: 1px solid var(--m3-outline-variant, transparent); }
+.top-bar-title { font-size: 18px; font-weight: 600; }
+.top-bar-links { display: flex; gap: 10px; flex-wrap: wrap; }
+.top-bar a { font-size: 13px; text-decoration: none; color: var(--m3-primary, inherit); }
+
+.semantic-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 16px; border: 1px solid var(--m3-outline-variant, transparent); border-radius: 18px; background: var(--m3-surface-container, transparent); color: var(--m3-on-surface, inherit); font-size: 14px; cursor: pointer; }
+.semantic-button[data-variant="filled"] { background: var(--m3-primary, #00838f); color: var(--m3-on-primary, #fff); border-color: transparent; }
+.semantic-button:disabled { opacity: .5; cursor: default; }
+
+.lobby { display: flex; flex-direction: column; gap: 18px; }
+.lobby-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.panel { display: flex; flex-direction: column; gap: 12px; padding: 18px; border: 1px solid var(--m3-outline-variant, transparent); border-radius: 20px; background: var(--m3-surface-container-low, transparent); }
+.panel-title { font-size: 16px; font-weight: 600; }
+.field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.field input { padding: 10px 12px; border: 1px solid var(--m3-outline-variant, transparent); border-radius: 12px; background: var(--m3-surface, transparent); color: inherit; font-size: 15px; }
+.mode-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.mode-chip { padding: 8px 14px; border-radius: 14px; border: 1px solid var(--m3-outline-variant, transparent); background: transparent; color: inherit; cursor: pointer; font-size: 13px; }
+.mode-chip[data-selected="true"] { background: var(--m3-primary-container, #b0e9ee); color: var(--m3-on-primary-container, #00363b); }
+.hint { font-size: 12px; opacity: .75; line-height: 1.7; }
+
+.room-code { font-size: 40px; font-weight: 700; letter-spacing: .16em; font-variant-numeric: tabular-nums; }
+.waiting-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.team-slot { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--m3-outline-variant, transparent); border-radius: 18px; background: var(--m3-surface-container-low, transparent); }
+.member-row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.action-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.token-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+.token-card { display: flex; flex-direction: column; gap: 3px; padding: 14px; border: 1px solid var(--m3-outline-variant, transparent); border-radius: 16px; background: var(--m3-surface-container-low, transparent); cursor: pointer; text-align: left; color: inherit; }
+.token-card-char { font-size: 24px; font-weight: 600; }
+.token-card-count { font-size: 12px; opacity: .7; }
+.line-list { display: flex; flex-direction: column; gap: 4px; max-height: 60dvh; overflow: auto; }
+.line-item { display: flex; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 12px; background: var(--m3-surface-container, transparent); font-size: 14px; cursor: pointer; }
+.line-item-meta { font-size: 11px; opacity: .7; white-space: nowrap; }
+.full-work { white-space: pre-wrap; line-height: 1.9; font-size: 14px; padding: 12px; border-radius: 14px; background: var(--m3-surface-container, transparent); }
+
+.game-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.game-token { font-size: 36px; font-weight: 700; }
+.countdown { font-size: 28px; font-variant-numeric: tabular-nums; }
+.score-row { display: flex; gap: 16px; font-size: 14px; }
+.notice { font-size: 13px; opacity: .85; }
+.tag-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { padding: 4px 10px; border-radius: 10px; background: var(--m3-secondary-container, transparent); color: var(--m3-on-secondary-container, inherit); font-size: 12px; }
+.rules-text { line-height: 1.9; font-size: 14px; }

@@ -96,3 +96,12 @@ body { margin: 0; }
 .token-card-wrap { min-width: 0; }
 .token-card-inner { display: flex; flex-direction: column; gap: 3px; }
 .line-item-inner { display: flex; justify-content: space-between; gap: 10px; width: 100%; }
+
+/* 词库搜索：结构布局，颜色取自注入变量 */
+.search-bar { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.search-bar .field { flex: 1 1 260px; min-width: 0; }
+.search-bar .action-button-group { padding: 0; flex: none; }
+.search-bar .field input { width: 100%; }
+.search-hit { background: var(--m3-tertiary-container, #b6e8d8); color: var(--m3-on-tertiary-container, #0b231d); border-radius: 4px; }
+.search-shortcut-wrap { display: inline-flex; }
+.search-shortcut { display: inline-flex; align-items: center; padding: 4px 10px; margin-left: 8px; border-radius: 12px; background: var(--m3-primary-container, #b0e9ee); color: var(--m3-on-primary-container, #00363b); font-size: 12px; }

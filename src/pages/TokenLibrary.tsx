@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getMeta, getTokenLines, getFullWork } from '../lib/poems';
 import type { LineRow, PoemMeta } from '../types';
 import { ActionButtonGroup } from '../components/ActionButtonGroup';
@@ -8,6 +8,23 @@ import { useTheme } from '../App';
 import { CacheBadge } from '../components/CacheBadge';
 
 type View = { kind: 'grid' } | { kind: 'lines'; token: string } | { kind: 'work'; token: string; row: LineRow };
+const PAGE = 50;
+
+/** 空格分隔多片段按 AND 匹配；片段顺序不限，用于单字内较精确查找。 */
+function termsOf(q: string): string[] {
+  return q.trim().split(/\s+/).filter(Boolean);
+}
+function matches(text: string, terms: string[]): boolean {
+  return terms.every(t => text.includes(t));
+}
+function highlight(text: string, terms: string[]) {
+  if (!terms.length) return text;
+  const escaped = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const re = new RegExp(`(${escaped.join('|')})`, 'g');
+  return text.split(re).map((part, i) =>
+    terms.includes(part) ? <span className="search-hit" key={i}>{part}</span> : part
+  );
+}
 
 export const TokenLibrary: React.FC = () => {
   const [meta, setMeta] = useState<PoemMeta | null>(null);
@@ -17,17 +34,35 @@ export const TokenLibrary: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [page, setPage] = useState(0);
+  const [tokenQuery, setTokenQuery] = useState('');
+  const [lineQuery, setLineQuery] = useState('');
+  const [debounced, setDebounced] = useState('');
   const theme = useTheme();
-  const PAGE = 50;
 
   useEffect(() => { getMeta().then(setMeta).catch(e => setErr(String(e))); }, []);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(lineQuery), 140);
+    return () => clearTimeout(t);
+  }, [lineQuery]);
 
   const rgb = theme ? hexToRgb01(theme.primary) : [0, 0.51, 0.55];
   const rippleColor = { r: rgb[0], g: rgb[1], b: rgb[2], a: 0.16 };
 
+  const termList = useMemo(() => termsOf(debounced), [debounced]);
+  const filteredRows = useMemo(
+    () => termList.length ? rows.filter(r => matches(r[0], termList)) : rows,
+    [rows, termList]
+  );
+  const tokenTerms = useMemo(() => termsOf(tokenQuery), [tokenQuery]);
+  const filteredTokens = useMemo(
+    () => (meta?.tokens || []).filter(t => tokenTerms.every(q => t.char.includes(q) || String(t.count).includes(q))),
+    [meta, tokenTerms]
+  );
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE));
+
   const openToken = async (tk: string) => {
-    setBusy(true); setErr('');
-    try { setRows(await getTokenLines(tk)); setPage(0); setView({ kind: 'lines', token: tk }); }
+    setBusy(true); setErr(''); setLineQuery(''); setDebounced(''); setPage(0);
+    try { setRows(await getTokenLines(tk)); setView({ kind: 'lines', token: tk }); }
     catch (e) { setErr(String(e)); } finally { setBusy(false); }
   };
   const openWork = async (row: LineRow) => {
@@ -55,36 +90,78 @@ export const TokenLibrary: React.FC = () => {
       ]} />
 
       {view.kind === 'grid' && (
-        <div className="token-grid">
-          {(meta?.tokens || []).map(t => (
-            <div key={t.char} className="token-card-wrap" data-token={t.char} data-count={t.count}>
-              <AospRippleSurface className="token-card" role="button" tabIndex={0}
-                ariaLabel={`令字 ${t.char}`} onClick={() => void openToken(t.char)}
-                hasMask maskRadius={16} mode="framework"
-                color={rippleColor} sparkleColor={{ r: 1, g: 1, b: 1, a: 0.55 }}
-                sparkleStrength={0.3} distortionStrength={1} systemUiShape="circle"
-                speedMultiplier={1} densityScale={2.1}>
-                <span className="token-card-inner">
-                  <span className="token-card-char">{t.char}</span>
-                  <span className="token-card-count">{t.count.toLocaleString()} 句</span>
+        <>
+          <div className="search-bar" data-scope="tokens">
+            <label className="field">
+              <span>查找令字</span>
+              <input value={tokenQuery} placeholder="输入令字或句数" data-act="token-search"
+                onChange={e => setTokenQuery(e.target.value)} />
+            </label>
+            <ActionButtonGroup ariaLabel="令字搜索" items={[
+              { label: '清除', act: 'clear-token-search', disabled: !tokenQuery, onClick: () => setTokenQuery('') },
+            ]} />
+          </div>
+          {tokenTerms.length > 0 && (
+            <div className="hint" data-token-hits={filteredTokens.length}>
+              命中 {filteredTokens.length} / 24 个令字
+              {filteredTokens.length === 1 && (
+                <span className="search-shortcut-wrap" data-act="search-enter">
+                  <AospRippleSurface className="search-shortcut" role="button" tabIndex={0}
+                    ariaLabel={`进入令字 ${filteredTokens[0].char}`}
+                    onClick={() => void openToken(filteredTokens[0].char)}
+                    hasMask maskRadius={12} mode="framework" color={rippleColor}
+                    sparkleColor={{ r: 1, g: 1, b: 1, a: 0.55 }} sparkleStrength={0.3}
+                    distortionStrength={1} systemUiShape="circle" speedMultiplier={1} densityScale={2.1}>
+                    进入「{filteredTokens[0].char}」
+                  </AospRippleSurface>
                 </span>
-              </AospRippleSurface>
+              )}
             </div>
-          ))}
-        </div>
+          )}
+          <div className="token-grid">
+            {filteredTokens.map(t => (
+              <div key={t.char} className="token-card-wrap" data-token={t.char} data-count={t.count}>
+                <AospRippleSurface className="token-card" role="button" tabIndex={0}
+                  ariaLabel={`令字 ${t.char}`} onClick={() => void openToken(t.char)}
+                  hasMask maskRadius={16} mode="framework"
+                  color={rippleColor} sparkleColor={{ r: 1, g: 1, b: 1, a: 0.55 }}
+                  sparkleStrength={0.3} distortionStrength={1} systemUiShape="circle"
+                  speedMultiplier={1} densityScale={2.1}>
+                  <span className="token-card-inner">
+                    <span className="token-card-char">{t.char}</span>
+                    <span className="token-card-count">{t.count.toLocaleString()} 句</span>
+                  </span>
+                </AospRippleSurface>
+              </div>
+            ))}
+            {!filteredTokens.length && <div className="hint" data-empty="true">没有匹配的令字</div>}
+          </div>
+        </>
       )}
 
       {view.kind === 'lines' && (
         <>
-          <div className="hint" data-page={page} data-total-pages={Math.ceil(rows.length / PAGE)}>
-            共 {rows.length.toLocaleString()} 句 · 第 {page + 1} / {Math.ceil(rows.length / PAGE)} 页
+          <div className="search-bar" data-scope="lines" data-token={view.token}>
+            <label className="field">
+              <span>在「{view.token}」的原句中查找（空格分隔多个片段，同时满足）</span>
+              <input value={lineQuery} placeholder={`含「${view.token}」的原句片段`} data-act="line-search"
+                onChange={e => { setLineQuery(e.target.value); setPage(0); }} />
+            </label>
+            <ActionButtonGroup ariaLabel="原句搜索" items={[
+              { label: '清除', act: 'clear-line-search', disabled: !lineQuery, onClick: () => { setLineQuery(''); setDebounced(''); setPage(0); } },
+            ]} />
+          </div>
+          <div className="hint" data-page={page} data-total-pages={totalPages} data-hits={filteredRows.length}>
+            {termList.length
+              ? `命中 ${filteredRows.length.toLocaleString()} / ${rows.length.toLocaleString()} 句 · 第 ${page + 1} / ${totalPages} 页`
+              : `共 ${rows.length.toLocaleString()} 句 · 第 ${page + 1} / ${totalPages} 页`}
           </div>
           <ActionButtonGroup ariaLabel="分页" items={[
             { label: '上一页', act: 'prev-page', disabled: page <= 0, onClick: () => setPage(p => p - 1) },
-            { label: '下一页', act: 'next-page', disabled: (page + 1) * PAGE >= rows.length, onClick: () => setPage(p => p + 1) },
+            { label: '下一页', act: 'next-page', disabled: (page + 1) * PAGE >= filteredRows.length, onClick: () => setPage(p => p + 1) },
           ]} />
           <div className="line-list" data-token={view.token} data-line-count={rows.length}>
-            {rows.slice(page * PAGE, (page + 1) * PAGE).map((r, i) => (
+            {filteredRows.slice(page * PAGE, (page + 1) * PAGE).map((r, i) => (
               <div key={page * PAGE + i} className="line-item-wrap" data-line={r[0]}>
                 <AospRippleSurface className="line-item" role="button" tabIndex={0}
                   ariaLabel={r[0]} onClick={() => void openWork(r)}
@@ -92,12 +169,13 @@ export const TokenLibrary: React.FC = () => {
                   sparkleColor={{ r: 1, g: 1, b: 1, a: 0.55 }} sparkleStrength={0.3}
                   distortionStrength={1} systemUiShape="circle" speedMultiplier={1} densityScale={2.1}>
                   <span className="line-item-inner">
-                    <span>{r[0]}</span>
+                    <span>{highlight(r[0], termList)}</span>
                     <span className="line-item-meta">点开看原篇</span>
                   </span>
                 </AospRippleSurface>
               </div>
             ))}
+            {!filteredRows.length && <div className="hint" data-empty="true">该令字下没有匹配的原句</div>}
           </div>
         </>
       )}

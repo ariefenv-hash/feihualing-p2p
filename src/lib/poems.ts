@@ -236,3 +236,60 @@ export async function warmToken(token: string): Promise<number> {
   const rows = await getTokenLines(token);
   return rows.length;
 }
+
+/**
+ * 全库原句检索索引：跨 24 个令字分片合并去重。
+ * 分片本身已在 IndexedDB / Cache Storage 两层缓存里；去重句表再单独落 IndexedDB，
+ * 刷新后既不重新 fetch，也不重算合并。
+ */
+let allLinesCache: LineRow[] | null = null;
+let allLinesPending: Promise<LineRow[]> | null = null;
+
+export async function getAllLinesIndex(): Promise<LineRow[]> {
+  if (allLinesCache) return allLinesCache;
+  if (allLinesPending) return allLinesPending;
+  allLinesPending = (async () => {
+    await getMeta();                       // 确保 epoch 已定
+    const key = `${epoch}:all-lines-index`;
+    const cached = await idbGet<LineRow[]>(key);
+    if (cached && cached.length) {
+      allLinesCache = cached;
+      stats.shards = (await idbKeys()).filter(k => k.startsWith(epoch)).length;
+      return cached;
+    }
+    const meta = metaCache!;
+    const seen = new Set<string>();
+    const out: LineRow[] = [];
+    for (const t of meta.tokens) {
+      const rows = await getTokenLines(t.char);
+      for (const r of rows) {
+        if (!seen.has(r[0])) { seen.add(r[0]); out.push(r); }
+      }
+    }
+    await idbSet(key, out);
+    stats.shards = (await idbKeys()).filter(k => k.startsWith(epoch)).length;
+    allLinesCache = out;
+    return out;
+  })();
+  try { return await allLinesPending; } finally { allLinesPending = null; }
+}
+
+export interface SearchHit { text: string; row: LineRow }
+
+/** 空格分隔多片段按 AND 匹配；返回全库命中（稳定顺序，UI 自行分页）。 */
+export async function searchAllLines(terms: string[]): Promise<SearchHit[]> {
+  if (!terms.length) return [];
+  const idx = await getAllLinesIndex();
+  const out: SearchHit[] = [];
+  for (const row of idx) {
+    let ok = true;
+    for (const t of terms) if (!row[0].includes(t)) { ok = false; break; }
+    if (ok) out.push({ text: row[0], row });
+  }
+  return out;
+}
+
+/** 全库去重句数（供界面展示检索范围）。 */
+export async function getAllLinesCount(): Promise<number> {
+  return (await getAllLinesIndex()).length;
+}

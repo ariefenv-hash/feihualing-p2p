@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getMeta, getTokenLines, getFullWork } from '../lib/poems';
+import { getMeta, getTokenLines, getFullWork, searchAllLines, getAllLinesCount, type SearchHit } from '../lib/poems';
 import type { LineRow, PoemMeta } from '../types';
 import { ActionButtonGroup } from '../components/ActionButtonGroup';
 import { AospRippleSurface } from '../drop-in/components/AospRippleSurface';
@@ -7,10 +7,13 @@ import { hexToRgb01 } from '../drop-in/aosp/dynamicColor';
 import { useTheme } from '../App';
 import { CacheBadge } from '../components/CacheBadge';
 
-type View = { kind: 'grid' } | { kind: 'lines'; token: string } | { kind: 'work'; token: string; row: LineRow };
+type View =
+  | { kind: 'grid' }
+  | { kind: 'lines'; token: string }
+  | { kind: 'work'; token: string; row: LineRow; back: View };
 const PAGE = 50;
 
-/** 空格分隔多片段按 AND 匹配；片段顺序不限，用于单字内较精确查找。 */
+/** 空格分隔多片段按 AND 匹配；片段顺序不限。 */
 function termsOf(q: string): string[] {
   return q.trim().split(/\s+/).filter(Boolean);
 }
@@ -26,6 +29,62 @@ function highlight(text: string, terms: string[]) {
   );
 }
 
+export const AllHitsPanel: React.FC<{
+  query: string;
+  back: View;
+  rippleColor: { r: number; g: number; b: number; a: number };
+  onOpenWork: (row: LineRow, back: View) => void;
+  onError: (e: string) => void;
+}> = ({ query, back, rippleColor, onOpenWork, onError }) => {
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [pg, setPg] = useState(0);
+  const [count, setCount] = useState<number | null>(null);
+  const terms = useMemo(() => termsOf(query), [query]);
+  useEffect(() => {
+    let alive = true;
+    setLoading(true); setPg(0);
+    searchAllLines(terms)
+      .then(h => { if (alive) { setHits(h); setLoading(false); } })
+      .catch(e => { if (alive) { onError(String(e)); setLoading(false); } });
+    void getAllLinesCount().then(n => { if (alive) setCount(n); }).catch(() => {});
+    return () => { alive = false; };
+  }, [query]);  // terms 由 query 纯派生
+  const pages = Math.max(1, Math.ceil(hits.length / PAGE));
+  return (
+    <div className="all-search" data-all-search="true" data-query={query}>
+      {loading && <div className="notice" data-indexing="true">正在检索全库原句…</div>}
+      {!loading && (
+        <div className="hint" data-all-hits={hits.length} data-all-count={count}>
+          全库命中 {hits.length.toLocaleString()} 句
+          {count ? ` / ${count.toLocaleString()} 句去重原句` : ''} · 第 {pg + 1} / {pages} 页
+        </div>
+      )}
+      <ActionButtonGroup ariaLabel="全库结果分页" items={[
+        { label: '上一页', act: 'prev-all', disabled: loading || pg <= 0, onClick: () => setPg(x => x - 1) },
+        { label: '下一页', act: 'next-all', disabled: loading || (pg + 1) * PAGE >= hits.length, onClick: () => setPg(x => x + 1) },
+      ]} />
+      <div className="line-list" data-all-line-count={hits.length}>
+        {hits.slice(pg * PAGE, (pg + 1) * PAGE).map((h, i) => (
+          <div key={`${h.text}-${i}`} className="line-item-wrap" data-line={h.text}>
+            <AospRippleSurface className="line-item" role="button" tabIndex={0}
+              ariaLabel={h.text} onClick={() => void onOpenWork(h.row, back)}
+              hasMask maskRadius={12} mode="framework" color={rippleColor}
+              sparkleColor={{ r: 1, g: 1, b: 1, a: 0.55 }} sparkleStrength={0.3}
+              distortionStrength={1} systemUiShape="circle" speedMultiplier={1} densityScale={2.1}>
+              <span className="line-item-inner">
+                <span>{highlight(h.text, terms)}</span>
+                <span className="line-item-meta">点开看原篇</span>
+              </span>
+            </AospRippleSurface>
+          </div>
+        ))}
+        {!loading && !hits.length && <div className="hint" data-empty="true">全库没有匹配的原句</div>}
+      </div>
+    </div>
+  );
+};
+
 export const TokenLibrary: React.FC = () => {
   const [meta, setMeta] = useState<PoemMeta | null>(null);
   const [view, setView] = useState<View>({ kind: 'grid' });
@@ -35,6 +94,7 @@ export const TokenLibrary: React.FC = () => {
   const [err, setErr] = useState('');
   const [page, setPage] = useState(0);
   const [tokenQuery, setTokenQuery] = useState('');
+  const [tokenDebounced, setTokenDebounced] = useState('');
   const [lineQuery, setLineQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const theme = useTheme();
@@ -44,6 +104,10 @@ export const TokenLibrary: React.FC = () => {
     const t = setTimeout(() => setDebounced(lineQuery), 140);
     return () => clearTimeout(t);
   }, [lineQuery]);
+  useEffect(() => {
+    const t = setTimeout(() => setTokenDebounced(tokenQuery), 180);
+    return () => clearTimeout(t);
+  }, [tokenQuery]);
 
   const rgb = theme ? hexToRgb01(theme.primary) : [0, 0.51, 0.55];
   const rippleColor = { r: rgb[0], g: rgb[1], b: rgb[2], a: 0.16 };
@@ -54,20 +118,22 @@ export const TokenLibrary: React.FC = () => {
     [rows, termList]
   );
   const tokenTerms = useMemo(() => termsOf(tokenQuery), [tokenQuery]);
+  const allTerms = useMemo(() => termsOf(tokenDebounced), [tokenDebounced]);
   const filteredTokens = useMemo(
     () => (meta?.tokens || []).filter(t => tokenTerms.every(q => t.char.includes(q) || String(t.count).includes(q))),
     [meta, tokenTerms]
   );
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE));
+  const showAllSearch = tokenTerms.length > 0 && filteredTokens.length === 0;
 
   const openToken = async (tk: string) => {
     setBusy(true); setErr(''); setLineQuery(''); setDebounced(''); setPage(0);
     try { setRows(await getTokenLines(tk)); setView({ kind: 'lines', token: tk }); }
     catch (e) { setErr(String(e)); } finally { setBusy(false); }
   };
-  const openWork = async (row: LineRow) => {
+  const openWork = async (row: LineRow, back: View) => {
     setBusy(true);
-    try { setWork(await getFullWork(row)); setView({ kind: 'work', token: view.kind === 'lines' ? view.token : '花', row }); }
+    try { setWork(await getFullWork(row)); setView({ kind: 'work', token: '', row, back }); }
     catch (e) { setErr(String(e)); } finally { setBusy(false); }
   };
 
@@ -85,7 +151,7 @@ export const TokenLibrary: React.FC = () => {
       {err && <div className="notice" data-error="true">{err}</div>}
 
       <ActionButtonGroup ariaLabel="词库页操作" items={[
-        ...(view.kind !== 'grid' ? [{ label: '返回', act: 'back', onClick: () => setView(view.kind === 'work' ? { kind: 'lines', token: view.token } : { kind: 'grid' }) }] : []),
+        ...(view.kind !== 'grid' ? [{ label: '返回', act: 'back', onClick: () => setView(view.kind === 'work' ? (view.back.kind === 'lines' ? view.back : { kind: 'grid' }) : { kind: 'grid' }) }] : []),
         { label: '返回大厅', act: 'to-lobby', variant: 'filled' as const, onClick: () => { window.location.hash = '#/'; } },
       ]} />
 
@@ -93,17 +159,19 @@ export const TokenLibrary: React.FC = () => {
         <>
           <div className="search-bar" data-scope="tokens">
             <label className="field">
-              <span>查找令字</span>
-              <input value={tokenQuery} placeholder="输入令字或句数" data-act="token-search"
+              <span>查找令字或直接检索全库原句（空格分隔多个片段）</span>
+              <input value={tokenQuery} placeholder="令字，或任意诗句片段" data-act="token-search"
                 onChange={e => setTokenQuery(e.target.value)} />
             </label>
             <ActionButtonGroup ariaLabel="令字搜索" items={[
-              { label: '清除', act: 'clear-token-search', disabled: !tokenQuery, onClick: () => setTokenQuery('') },
+              { label: '清除', act: 'clear-token-search', disabled: !tokenQuery, onClick: () => { setTokenQuery(''); setTokenDebounced(''); } },
             ]} />
           </div>
           {tokenTerms.length > 0 && (
             <div className="hint" data-token-hits={filteredTokens.length}>
-              命中 {filteredTokens.length} / 24 个令字
+              {filteredTokens.length
+                ? `命中 ${filteredTokens.length} / 24 个令字`
+                : `未命中令字，直接检索全库原句`}
               {filteredTokens.length === 1 && (
                 <span className="search-shortcut-wrap" data-act="search-enter">
                   <AospRippleSurface className="search-shortcut" role="button" tabIndex={0}
@@ -118,24 +186,26 @@ export const TokenLibrary: React.FC = () => {
               )}
             </div>
           )}
-          <div className="token-grid">
-            {filteredTokens.map(t => (
-              <div key={t.char} className="token-card-wrap" data-token={t.char} data-count={t.count}>
-                <AospRippleSurface className="token-card" role="button" tabIndex={0}
-                  ariaLabel={`令字 ${t.char}`} onClick={() => void openToken(t.char)}
-                  hasMask maskRadius={16} mode="framework"
-                  color={rippleColor} sparkleColor={{ r: 1, g: 1, b: 1, a: 0.55 }}
-                  sparkleStrength={0.3} distortionStrength={1} systemUiShape="circle"
-                  speedMultiplier={1} densityScale={2.1}>
-                  <span className="token-card-inner">
-                    <span className="token-card-char">{t.char}</span>
-                    <span className="token-card-count">{t.count.toLocaleString()} 句</span>
-                  </span>
-                </AospRippleSurface>
-              </div>
-            ))}
-            {!filteredTokens.length && <div className="hint" data-empty="true">没有匹配的令字</div>}
-          </div>
+          {filteredTokens.length > 0 && (
+            <div className="token-grid">
+              {filteredTokens.map(t => (
+                <div key={t.char} className="token-card-wrap" data-token={t.char} data-count={t.count}>
+                  <AospRippleSurface className="token-card" role="button" tabIndex={0}
+                    ariaLabel={`令字 ${t.char}`} onClick={() => void openToken(t.char)}
+                    hasMask maskRadius={16} mode="framework"
+                    color={rippleColor} sparkleColor={{ r: 1, g: 1, b: 1, a: 0.55 }}
+                    sparkleStrength={0.3} distortionStrength={1} systemUiShape="circle"
+                    speedMultiplier={1} densityScale={2.1}>
+                    <span className="token-card-inner">
+                      <span className="token-card-char">{t.char}</span>
+                      <span className="token-card-count">{t.count.toLocaleString()} 句</span>
+                    </span>
+                  </AospRippleSurface>
+                </div>
+              ))}
+            </div>
+          )}
+          {showAllSearch && <AllHitsPanel query={tokenDebounced} back={{ kind: 'grid' }} rippleColor={rippleColor} onOpenWork={openWork} onError={setErr} />}
         </>
       )}
 
@@ -164,7 +234,7 @@ export const TokenLibrary: React.FC = () => {
             {filteredRows.slice(page * PAGE, (page + 1) * PAGE).map((r, i) => (
               <div key={page * PAGE + i} className="line-item-wrap" data-line={r[0]}>
                 <AospRippleSurface className="line-item" role="button" tabIndex={0}
-                  ariaLabel={r[0]} onClick={() => void openWork(r)}
+                  ariaLabel={r[0]} onClick={() => void openWork(r, view)}
                   hasMask maskRadius={12} mode="framework" color={rippleColor}
                   sparkleColor={{ r: 1, g: 1, b: 1, a: 0.55 }} sparkleStrength={0.3}
                   distortionStrength={1} systemUiShape="circle" speedMultiplier={1} densityScale={2.1}>

@@ -1,4 +1,4 @@
-import { SemanticButton } from '../components/SemanticButton';
+import { ActionButtonGroup } from '../components/ActionButtonGroup';
 
 export const Rules: React.FC = () => (
   <section className="panel">
@@ -10,9 +10,9 @@ export const Rules: React.FC = () => (
     <div className="tag-row">
       {['令字词库', '诗词原句', '60秒一回合', '队内不重复'].map(t => <span className="tag" key={t}>{t}</span>)}
     </div>
-    <div className="action-row">
-      <SemanticButton onClick={() => { window.location.hash = '#/library'; }}>令字词库</SemanticButton>
-      <SemanticButton onClick={() => { window.location.hash = '#/'; }}>返回大厅</SemanticButton>
-    </div>
+    <ActionButtonGroup ariaLabel="说明页操作" items={[
+      { label: '令字词库', act: 'to-library', variant: 'filled', onClick: () => { window.location.hash = '#/library'; } },
+      { label: '返回大厅', act: 'to-lobby', onClick: () => { window.location.hash = '#/'; } },
+    ]} />
   </section>
 );

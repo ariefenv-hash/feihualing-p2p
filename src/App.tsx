@@ -51,7 +51,7 @@ export default function App() {
         vars['--m3-' + k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())] = v;
       }
     }
-    Object.assign(document.documentElement.style, vars);
+    for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(k, v);
   }, [theme]);
 
   const [cacheEpoch, setCacheEpoch] = useState('');

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { UseRoom } from '../room/useRoom';
 import { getFullWork, getTokenIndex } from '../lib/poems';
-import { SemanticButton } from '../components/SemanticButton';
+import { ActionButtonGroup } from '../components/ActionButtonGroup';
 import { CacheBadge } from '../components/CacheBadge';
 import type { LineRow } from '../types';
 
@@ -64,9 +64,9 @@ export const Game: React.FC<{ room: UseRoom }> = ({ room: r }) => {
           <input value={input} placeholder={`含「${s.token}」的原句`} data-act="line-input"
             onChange={e => { setInput(e.target.value); setVerdict(null); }}
             onKeyDown={e => { if (e.key === 'Enter') void submit(); }} />
-          <div className="action-row">
-            <SemanticButton variant="filled" data-act="submit-line" onClick={() => void submit()}>提交诗句</SemanticButton>
-          </div>
+          <ActionButtonGroup ariaLabel="提交" items={[
+            { label: '提交诗句', act: 'submit-line', variant: 'filled', onClick: () => void submit() },
+          ]} />
           {verdict && <div className="notice" data-verdict="true">{verdict}</div>}
         </div>
       )}
@@ -87,14 +87,16 @@ export const Game: React.FC<{ room: UseRoom }> = ({ room: r }) => {
         <div className="full-work" data-full-work={work.title}>
           <div className="panel-title">{work.title} · {work.author}（{work.dynasty}）</div>
           <div>{work.fullText}</div>
-          <SemanticButton onClick={() => setWork(null)}>收起原篇</SemanticButton>
+          <ActionButtonGroup ariaLabel="原篇" items={[
+            { label: '收起原篇', act: 'close-work', onClick: () => setWork(null) },
+          ]} />
         </div>
       )}
 
-      <div className="action-row">
-        {s.phase === 'over' && <SemanticButton data-act="back-room" onClick={r.backToLobby}>返回大厅</SemanticButton>}
-        <SemanticButton data-act="leave" onClick={r.backToLobby}>离开</SemanticButton>
-      </div>
+      <ActionButtonGroup ariaLabel="对局操作" items={[
+        ...(s.phase === 'over' ? [{ label: '返回大厅', act: 'back-room', variant: 'filled' as const, onClick: r.backToLobby }] : []),
+        { label: '离开', act: 'leave', variant: 'outlined' as const, onClick: r.backToLobby },
+      ]} />
     </section>
   );
 };

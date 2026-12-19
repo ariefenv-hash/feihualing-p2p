@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { genRoomCode, normalizeRoomCode } from '../lib/roomCode';
 import { local } from '../lib/storage';
 import { writeSession } from '../App';
-import { SemanticButton } from '../components/SemanticButton';
+import { ActionButtonGroup } from '../components/ActionButtonGroup';
 import { CacheBadge } from '../components/CacheBadge';
 import type { Mode } from '../types';
 import { MODE_CAPACITY } from '../types';
@@ -39,23 +39,20 @@ export const Lobby: React.FC<{ missingCode?: string }> = ({ missingCode }) => {
           <div className="panel-title">创建房间</div>
           <div className="field">
             <span>模式</span>
-            <div className="mode-row" role="group" aria-label="对局模式">
-              {MODES.map(m => (
-                <button
-                  key={m} type="button" className="mode-chip"
-                  data-mode={m} data-selected={mode === m}
-                  onClick={() => setMode(m)}
-                >{m} · {MODE_CAPACITY[m]} 人</button>
-              ))}
-            </div>
+            <ActionButtonGroup ariaLabel="对局模式" items={MODES.map(m => ({
+              label: `${m} · ${MODE_CAPACITY[m]} 人`, act: `mode-${m}`,
+              variant: mode === m ? 'filled' : 'outlined', pressed: mode === m,
+              onClick: () => setMode(m),
+            }))} />
           </div>
           <label className="field">
             <span>昵称</span>
             <input value={name} placeholder="你的名字" onChange={e => setName(e.target.value)} />
           </label>
-          <SemanticButton variant="filled" data-act="create" onClick={() => {
-            const c = genRoomCode(); go(c, name, mode, true);
-          }}>创建房间</SemanticButton>
+          <ActionButtonGroup ariaLabel="创建" items={[{
+            label: '创建房间', act: 'create', variant: 'filled',
+            onClick: () => { const c = genRoomCode(); go(c, name, mode, true); },
+          }]} />
           <div className="hint">默认 3V3；创建后把房号告诉同学，输入房号即自动分队。</div>
         </div>
 
@@ -73,12 +70,14 @@ export const Lobby: React.FC<{ missingCode?: string }> = ({ missingCode }) => {
             <input value={joinName} placeholder="你的名字" onChange={e => setJoinName(e.target.value)} />
           </label>
           {err && <div className="notice" data-error="true">{err}</div>}
-          <SemanticButton data-act="join" onClick={() => {
-            const c = normalizeRoomCode(code);
-            if (!c) { setErr('房间码须为 6 位大写字母/数字（不含 0 O 1 I L）'); return; }
-            // 加入者 mode 由房主共享状态快照覆盖，先给默认，等快照校正
-            go(c, joinName, '3v3', false);
-          }}>加入</SemanticButton>
+          <ActionButtonGroup ariaLabel="加入" items={[{
+            label: '加入', act: 'join', variant: 'filled',
+            onClick: () => {
+              const c = normalizeRoomCode(code);
+              if (!c) { setErr('房间码须为 6 位大写字母/数字（不含 0 O 1 I L）'); return; }
+              go(c, joinName, '3v3', false);
+            },
+          }]} />
           <div className="hint">加入后自动补入人数较少的一队，也可手动换队。</div>
         </div>
       </div>

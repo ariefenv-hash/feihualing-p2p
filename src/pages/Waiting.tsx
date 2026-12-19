@@ -3,7 +3,7 @@ import { useRoom } from '../room/useRoom';
 import { canStart, membersOf, phaseLabel } from '../room/state';
 import { MODE_CAPACITY, TEAM_CAPACITY } from '../types';
 import type { Mode, Team } from '../types';
-import { SemanticButton } from '../components/SemanticButton';
+import { ActionButtonGroup } from '../components/ActionButtonGroup';
 import { ThemedSwitch } from '../components/ThemedSwitch';
 import { CacheBadge } from '../components/CacheBadge';
 import { Game } from './Game';
@@ -40,7 +40,9 @@ export const Waiting: React.FC<{ code: string; name: string; mode: Mode; creator
       {r.notice && <div className="notice" data-notice="true">{r.notice}</div>}
       {r.hostGone && (
         <div className="notice" data-host-gone="true">
-          房主已掉线。<SemanticButton onClick={r.reelectHost}>重新推举房主</SemanticButton>
+          房主已掉线。<ActionButtonGroup ariaLabel="房主掉线" items={[
+            { label: '重新推举房主', act: 'reelect', onClick: r.reelectHost },
+          ]} />
         </div>
       )}
       <CacheBadge />
@@ -67,19 +69,17 @@ export const Waiting: React.FC<{ code: string; name: string; mode: Mode; creator
       </div>
 
       <div className="hint">当前 {Object.keys(r.profiles).length}/{cap} 人 · 模式 {effectiveMode}</div>
-      <div className="action-row">
-        <SemanticButton data-act="join-a" onClick={() => r.setTeam('A')}>加入 A 队</SemanticButton>
-        <SemanticButton data-act="join-b" onClick={() => r.setTeam('B')}>加入 B 队</SemanticButton>
-        <label className="action-row" aria-label="准备状态">
-          <ThemedSwitch checked={!!r.profiles[r.selfId]?.ready} onChange={r.setReady} label="我准备好了" />
-          <span>我准备好了</span>
-        </label>
-        {r.isHost && (
-          <SemanticButton variant="filled" data-act="host-start" disabled={!readyOk}
-            onClick={r.startGame}>房主开局</SemanticButton>
-        )}
-        <SemanticButton data-act="leave" onClick={r.backToLobby}>离开</SemanticButton>
-      </div>
+      <label className="action-row" aria-label="准备状态">
+        <ThemedSwitch checked={!!r.profiles[r.selfId]?.ready} onChange={r.setReady} label="我准备好了" />
+        <span>我准备好了</span>
+      </label>
+      <ActionButtonGroup ariaLabel="房间操作" items={[
+        { label: '加入 A 队', act: 'join-a', onClick: () => r.setTeam('A') },
+        { label: '加入 B 队', act: 'join-b', onClick: () => r.setTeam('B') },
+        ...(r.isHost ? [{ label: '房主开局', act: 'host-start', variant: 'filled' as const,
+          disabled: !readyOk, onClick: r.startGame }] : []),
+        { label: '离开', act: 'leave', variant: 'outlined' as const, onClick: r.backToLobby },
+      ]} />
       {r.isHost && !readyOk && <div className="hint">需全员准备，或每队至少一人准备后才可开局。</div>}
     </section>
   );

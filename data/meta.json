@@ -1,0 +1,141 @@
+{
+  "app": "曲水流觞 · 飞花令",
+  "source": "chinese-poetry/chinese-poetry @ master (MIT, Copyright (c) 2016 JackeyGao)",
+  "license": "MIT",
+  "pipeline": "繁转简(zhconv) → 标点切句 → 纯汉字3..24字 → 按句去重 → 24令字倒排",
+  "tokens": [
+    {
+      "char": "花",
+      "count": 68152,
+      "file": "data/tokens/花.json"
+    },
+    {
+      "char": "月",
+      "count": 60453,
+      "file": "data/tokens/月.json"
+    },
+    {
+      "char": "风",
+      "count": 108589,
+      "file": "data/tokens/风.json"
+    },
+    {
+      "char": "春",
+      "count": 66393,
+      "file": "data/tokens/春.json"
+    },
+    {
+      "char": "山",
+      "count": 103071,
+      "file": "data/tokens/山.json"
+    },
+    {
+      "char": "水",
+      "count": 58178,
+      "file": "data/tokens/水.json"
+    },
+    {
+      "char": "云",
+      "count": 75375,
+      "file": "data/tokens/云.json"
+    },
+    {
+      "char": "日",
+      "count": 79260,
+      "file": "data/tokens/日.json"
+    },
+    {
+      "char": "夜",
+      "count": 37078,
+      "file": "data/tokens/夜.json"
+    },
+    {
+      "char": "雨",
+      "count": 43880,
+      "file": "data/tokens/雨.json"
+    },
+    {
+      "char": "梦",
+      "count": 25076,
+      "file": "data/tokens/梦.json"
+    },
+    {
+      "char": "雪",
+      "count": 27234,
+      "file": "data/tokens/雪.json"
+    },
+    {
+      "char": "天",
+      "count": 83239,
+      "file": "data/tokens/天.json"
+    },
+    {
+      "char": "柳",
+      "count": 15678,
+      "file": "data/tokens/柳.json"
+    },
+    {
+      "char": "草",
+      "count": 24962,
+      "file": "data/tokens/草.json"
+    },
+    {
+      "char": "酒",
+      "count": 36022,
+      "file": "data/tokens/酒.json"
+    },
+    {
+      "char": "心",
+      "count": 54266,
+      "file": "data/tokens/心.json"
+    },
+    {
+      "char": "鸟",
+      "count": 13178,
+      "file": "data/tokens/鸟.json"
+    },
+    {
+      "char": "江",
+      "count": 43445,
+      "file": "data/tokens/江.json"
+    },
+    {
+      "char": "人",
+      "count": 140097,
+      "file": "data/tokens/人.json"
+    },
+    {
+      "char": "舟",
+      "count": 14400,
+      "file": "data/tokens/舟.json"
+    },
+    {
+      "char": "秋",
+      "count": 42560,
+      "file": "data/tokens/秋.json"
+    },
+    {
+      "char": "愁",
+      "count": 22219,
+      "file": "data/tokens/愁.json"
+    },
+    {
+      "char": "灯",
+      "count": 9681,
+      "file": "data/tokens/灯.json"
+    }
+  ],
+  "totalLines": 3002545,
+  "indexedEntries": 1252486,
+  "totalWorks": 343965,
+  "workShards": 337,
+  "dynasties": [
+    "唐诗",
+    "宋诗",
+    "宋词",
+    "元曲"
+  ],
+  "note": "一句诗含多个令字会被重复计入不同组；令字分片为该字全部原句，作品全篇按 works/<s>.json 懒加载",
+  "boundary": "仅唐诗/宋诗/宋词/元曲原句，歌词、白话、自造句不收",
+  "generated": "2026-12-19 20:06:12"
+}

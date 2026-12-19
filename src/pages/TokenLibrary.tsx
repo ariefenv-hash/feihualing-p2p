@@ -10,7 +10,7 @@ import { CacheBadge } from '../components/CacheBadge';
 type View =
   | { kind: 'grid' }
   | { kind: 'lines'; token: string }
-  | { kind: 'work'; token: string; row: LineRow; back: View };
+  | { kind: 'work'; token: string; row: LineRow; back: View; terms: string[] };
 const PAGE = 50;
 
 /** 空格分隔多片段按 AND 匹配；片段顺序不限。 */
@@ -29,11 +29,31 @@ function highlight(text: string, terms: string[]) {
   );
 }
 
+
+/** 原篇中该句所含的 24 令字，加上触发本次检索的片段，作为句内高亮词。 */
+function keyTermsOf(line: string, extra: string[], tokens: PoemMeta['tokens']): string[] {
+  const set = new Set<string>(extra);
+  for (const t of tokens) if (line.includes(t.char)) set.add(t.char);
+  return [...set].sort((a, b) => b.length - a.length);
+}
+
+/** 按标点切段保留分隔符，命中的那一句整句高亮，句内再高亮关键令字/片段。 */
+function renderFullWork(fullText: string, line: string, terms: string[]) {
+  const parts = fullText.split(/([、，。；？！：,.;?!:\s　「」『』（）()《》〈〉“”‘’\-—…·｜|]+)/);
+  return parts.map((seg, i) => {
+    const norm = seg.replace(/[、，。；？！：,.;?!:\s　「」『』（）()《》〈〉“”‘’\-—…·｜|]/g, '');
+    const hit = !!norm && (norm === line || (norm.length >= 4 && line.includes(norm)) || norm.includes(line));
+    return hit
+      ? <span className="work-line-hit" key={i}>{highlight(seg, terms)}</span>
+      : <span key={i}>{seg}</span>;
+  });
+}
+
 export const AllHitsPanel: React.FC<{
   query: string;
   back: View;
   rippleColor: { r: number; g: number; b: number; a: number };
-  onOpenWork: (row: LineRow, back: View) => void;
+  onOpenWork: (row: LineRow, back: View, terms: string[]) => void;
   onError: (e: string) => void;
 }> = ({ query, back, rippleColor, onOpenWork, onError }) => {
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -68,7 +88,7 @@ export const AllHitsPanel: React.FC<{
         {hits.slice(pg * PAGE, (pg + 1) * PAGE).map((h, i) => (
           <div key={`${h.text}-${i}`} className="line-item-wrap" data-line={h.text}>
             <AospRippleSurface className="line-item" role="button" tabIndex={0}
-              ariaLabel={h.text} onClick={() => void onOpenWork(h.row, back)}
+              ariaLabel={h.text} onClick={() => void onOpenWork(h.row, back, terms)}
               hasMask maskRadius={12} mode="framework" color={rippleColor}
               sparkleColor={{ r: 1, g: 1, b: 1, a: 0.55 }} sparkleStrength={0.3}
               distortionStrength={1} systemUiShape="circle" speedMultiplier={1} densityScale={2.1}>
@@ -131,9 +151,13 @@ export const TokenLibrary: React.FC = () => {
     try { setRows(await getTokenLines(tk)); setView({ kind: 'lines', token: tk }); }
     catch (e) { setErr(String(e)); } finally { setBusy(false); }
   };
-  const openWork = async (row: LineRow, back: View) => {
+  const openWork = async (row: LineRow, back: View, extra: string[]) => {
     setBusy(true);
-    try { setWork(await getFullWork(row)); setView({ kind: 'work', token: '', row, back }); }
+    try {
+      const terms = keyTermsOf(row[0], extra, meta?.tokens || []);
+      setWork(await getFullWork(row));
+      setView({ kind: 'work', token: '', row, back, terms });
+    }
     catch (e) { setErr(String(e)); } finally { setBusy(false); }
   };
 
@@ -205,7 +229,7 @@ export const TokenLibrary: React.FC = () => {
               ))}
             </div>
           )}
-          {showAllSearch && <AllHitsPanel query={tokenDebounced} back={{ kind: 'grid' }} rippleColor={rippleColor} onOpenWork={openWork} onError={setErr} />}
+          {showAllSearch && <AllHitsPanel query={tokenDebounced} back={{ kind: 'grid' }} rippleColor={rippleColor} onOpenWork={(row, back, terms) => void openWork(row, back, terms)} onError={setErr} />}
         </>
       )}
 
@@ -234,7 +258,7 @@ export const TokenLibrary: React.FC = () => {
             {filteredRows.slice(page * PAGE, (page + 1) * PAGE).map((r, i) => (
               <div key={page * PAGE + i} className="line-item-wrap" data-line={r[0]}>
                 <AospRippleSurface className="line-item" role="button" tabIndex={0}
-                  ariaLabel={r[0]} onClick={() => void openWork(r, view)}
+                  ariaLabel={r[0]} onClick={() => void openWork(r, view, [view.token, ...termList])}
                   hasMask maskRadius={12} mode="framework" color={rippleColor}
                   sparkleColor={{ r: 1, g: 1, b: 1, a: 0.55 }} sparkleStrength={0.3}
                   distortionStrength={1} systemUiShape="circle" speedMultiplier={1} densityScale={2.1}>
@@ -251,9 +275,14 @@ export const TokenLibrary: React.FC = () => {
       )}
 
       {view.kind === 'work' && work && (
-        <div className="full-work" data-full-work={work.title}>
+        <div className="full-work" data-full-work={work.title} data-work-line={view.row[0]}
+          data-work-keys={view.terms.join(',')}>
           <div className="panel-title">{work.title} · {work.author}（{work.dynasty}）</div>
-          <div>{work.fullText}</div>
+          <div className="hint" data-work-hint="true">
+            本句「{view.row[0]}」已标出
+            {view.terms.length ? ` · 关键令字/片段：${view.terms.join('、')}` : ''}
+          </div>
+          <div className="full-work-text">{renderFullWork(work.fullText, view.row[0], view.terms)}</div>
         </div>
       )}
     </section>

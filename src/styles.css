@@ -105,3 +105,8 @@ body { margin: 0; }
 .search-hit { background: var(--m3-tertiary-container, #b6e8d8); color: var(--m3-on-tertiary-container, #0b231d); border-radius: 4px; }
 .search-shortcut-wrap { display: inline-flex; }
 .search-shortcut { display: inline-flex; align-items: center; padding: 4px 10px; margin-left: 8px; border-radius: 12px; background: var(--m3-primary-container, #b0e9ee); color: var(--m3-on-primary-container, #00363b); font-size: 12px; }
+
+/* 原篇：定位命中的那一句，并在句内标出关键令字/检索片段 */
+.full-work-text { line-height: 2; }
+.work-line-hit { background: var(--m3-primary-container, #b0e9ee); color: var(--m3-on-primary-container, #00363b); border-radius: 6px; padding: 2px 4px; box-decoration-break: clone; }
+.work-line-hit .search-hit { background: var(--m3-tertiary-container, #b6e8d8); color: var(--m3-on-tertiary-container, #0b231d); border-radius: 3px; font-weight: 600; }

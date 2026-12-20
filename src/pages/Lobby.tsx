@@ -26,10 +26,9 @@ export const Lobby: React.FC<{ missingCode?: string }> = ({ missingCode }) => {
   return (
     <section className="lobby">
       <div className="panel">
-        <div className="panel-title">以诗会友，无需服务器</div>
+        <div className="panel-title">以诗会友</div>
         <div className="hint">
-          创建或输入 6 位房间码即可联机：浏览器之间直连（WebRTC），公共中继只交换加密的握手信息，
-          房间状态、消息与诗句都不经过任何服务端。模式决定房间容量与分队。
+          创建或输入 6 位房间码即可联机，浏览器之间直连；模式决定房间容量与分队。
         </div>
         <CacheBadge />
       </div>

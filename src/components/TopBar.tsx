@@ -8,6 +8,7 @@ export const TopBar: React.FC = () => {
       <nav className="top-bar-links">
         <a href="#/rules">玩法说明</a>
         <a href="#/library">令字词库</a>
+        <a href="#/appearance">外观</a>
       </nav>
     </header>
   );

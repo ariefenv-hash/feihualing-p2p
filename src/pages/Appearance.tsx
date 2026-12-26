@@ -3,6 +3,7 @@ import { VARIANT_LABELS } from '../lib/appearance';
 import { ActionButtonGroup } from '../components/ActionButtonGroup';
 import { ThemedSwitch } from '../components/ThemedSwitch';
 import { AospRippleSurface } from '../drop-in/components/AospRippleSurface';
+import { AospExpressiveSlider } from '../drop-in/components/AospExpressiveSlider';
 import { hexToRgb01, type ThemeVariant } from '../drop-in/aosp/dynamicColor';
 import { useTheme, useAppearance } from '../App';
 
@@ -79,17 +80,19 @@ export const Appearance: React.FC = () => {
         <ThemedSwitch checked={a.isMonochrome} onChange={v => setAppearance({ isMonochrome: v })} label="单色系" />
       </div>
 
-      <div className="appearance-row">
-        <span className="appearance-label">压暗</span>
-        <input type="range" min={0} max={85} step={5} value={Math.round(a.dim * 100)}
-          data-act="dim" onChange={e => setAppearance({ dim: Number(e.target.value) / 100 })} />
-        <span className="hint" data-dim={a.dim}>{Math.round(a.dim * 100)}%</span>
+      <div className="appearance-row" data-act="dim" data-dim={a.dim}>
+        <div className="appearance-slider-host">
+          <AospExpressiveSlider label="压暗" value={Math.round(a.dim * 100)} min={0} max={85} step={5}
+            unit="%" size="xs" compact accentHex={theme?.primary ?? '#00838F'}
+            theme={theme ?? undefined} onChange={v => setAppearance({ dim: v / 100 })} />
+        </div>
       </div>
-      <div className="appearance-row">
-        <span className="appearance-label">模糊</span>
-        <input type="range" min={0} max={24} step={2} value={a.blur}
-          data-act="blur" onChange={e => setAppearance({ blur: Number(e.target.value) })} />
-        <span className="hint" data-blur={a.blur}>{a.blur}px</span>
+      <div className="appearance-row" data-act="blur" data-blur={a.blur}>
+        <div className="appearance-slider-host">
+          <AospExpressiveSlider label="模糊" value={a.blur} min={0} max={24} step={2}
+            unit="px" size="xs" compact accentHex={theme?.primary ?? '#00838F'}
+            theme={theme ?? undefined} onChange={v => setAppearance({ blur: v })} />
+        </div>
       </div>
 
       <ActionButtonGroup ariaLabel="外观页操作" items={[

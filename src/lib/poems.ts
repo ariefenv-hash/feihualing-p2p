@@ -9,6 +9,7 @@
  * 运行期只 fetch 同源 public/data/，绝不联网查诗句、不调任何 API。
  */
 import type { PoemMeta, LineRow, WorkRow } from '../types';
+import { getPersistenceSnapshot, subscribePersistence, refreshPersistence } from './persistence';
 
 const DB_NAME = 'feihualing-cache';
 const DB_VERSION = 1;
@@ -97,16 +98,19 @@ export interface CacheStats {
 const stats: CacheStats = { epoch: '', persistent: false, quotaMB: null, usageMB: null, shards: 0, networkLoads: 0 };
 export function getCacheStats(): CacheStats { return { ...stats }; }
 
-/** 申请持久存储 + 读配额（失败静默，不影响功能）。 */
-async function acquirePersistence(): Promise<void> {
-  try {
-    if (navigator.storage?.persist) stats.persistent = await navigator.storage.persist();
-    if (navigator.storage?.estimate) {
-      const e = await navigator.storage.estimate();
-      stats.quotaMB = e.quota ? +(e.quota / 1048576).toFixed(1) : null;
-      stats.usageMB = e.usage ? +(e.usage / 1048576).toFixed(1) : null;
-    }
-  } catch { /* 静默 */ }
+/** 持久层状态 → 缓存徽章统计（订阅式即时同步，无需轮询等待）。 */
+function syncPersistenceStats() {
+  const p = getPersistenceSnapshot();
+  stats.persistent = p.granted;
+  stats.quotaMB = p.quotaMB;
+  stats.usageMB = p.usageMB;
+}
+subscribePersistence(syncPersistenceStats);
+
+/** 词库就绪后同步一次配额/授权状态（自动策略已在应用挂载时启动）。 */
+function startPersistence() {
+  syncPersistenceStats();
+  void refreshPersistence();
 }
 
 /** 通用分片加载：IndexedDB → Cache API → 网络（并回填两层）。 */
@@ -154,7 +158,7 @@ export async function getMeta(): Promise<PoemMeta> {
       epoch = ck; metaCache = cached.meta;
       stats.epoch = ck;
       stats.shards = (await idbKeys()).filter(k => k.startsWith(epoch)).length;
-      await acquirePersistence();
+      startPersistence();
       return cached.meta;
     }
     await idbClear();
@@ -171,7 +175,7 @@ export async function getMeta(): Promise<PoemMeta> {
   metaCache = meta;
   stats.epoch = ck;
   stats.shards = (await idbKeys()).filter(k => k.startsWith(epoch)).length;
-  await acquirePersistence();
+  startPersistence();
   return meta;
 }
 
@@ -292,4 +296,34 @@ export async function searchAllLines(terms: string[]): Promise<SearchHit[]> {
 /** 全库去重句数（供界面展示检索范围）。 */
 export async function getAllLinesCount(): Promise<number> {
   return (await getAllLinesIndex()).length;
+}
+
+
+/** 预热进度：分片逐个落缓存，最后合并去重句表（可选的用户主动动作）。 */
+export interface PrewarmProgress {
+  phase: 'tokens' | 'index' | 'done';
+  done: number;
+  total: number;
+}
+
+/**
+ * 一键预热：把 24 个令字分片 + 全库去重句表提前落 IndexedDB / Cache Storage，
+ * 之后断网刷新也能查词库、开局判句与全库检索。
+ * 只由用户点击触发，不自动执行，避免首次加载吞掉 100MB+ 流量。
+ */
+export async function prewarmLibrary(
+  onProgress?: (p: PrewarmProgress) => void,
+): Promise<{ tokens: number; lines: number }> {
+  const meta = await getMeta();
+  const total = meta.tokens.length;
+  let done = 0;
+  for (const t of meta.tokens) {
+    await getTokenLines(t.char);
+    done += 1;
+    onProgress?.({ phase: 'tokens', done, total });
+  }
+  onProgress?.({ phase: 'index', done, total });
+  const idx = await getAllLinesIndex();
+  onProgress?.({ phase: 'done', done, total });
+  return { tokens: total, lines: idx.length };
 }

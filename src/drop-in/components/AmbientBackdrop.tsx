@@ -41,10 +41,16 @@ import { withBasePath } from '../lib/publicPath';
  *      ColorProvider.kt L246-311 getLight/DarkColorPreview 四色映射（accent1×2
  *      + accent2 withLStar 85/35 + accent3）；风格清单 = ColorProvider.kt
  *      L71-74 styleList 四风格（TONAL_SPOT/SPRITZ/VIBRANT/EXPRESSIVE，第 25
- *      轮 tmp/tp17 磁盘取证）。上游包 STYLE_ORDER 另有 rainbow/fruit_salad 两
- *      风格——ThemePicker ColorProvider.kt styleList 查无此二项（系包作者自
- *      MCU SchemeRainbow/SchemeFruitSalad 追加），本仓 buildM3Theme 亦未接线，
- *      按工作纪律不并入（避免可点但全站主题不切换的假演示）。
+ *      轮 tmp/tp17 磁盘取证）。
+ *    · 第 43 轮（配色方案拓展）：上一轮「上游包 STYLE_ORDER 另有
+ *      rainbow/fruit_salad 二风格，本仓 buildM3Theme 未接线故不并入」的
+ *      限制已消除——本轮把 MCU 全量 10 变体（monochromatic/rainbow/fidelity/
+ *      content/fruit_salad/cmf）按 material-color-utilities @ e7dd2e6 的
+ *      ColorSpec2021.java L1283-1466 与 SchemeCmf.java L61-90 逐值接进
+ *      buildSchemePalettes，预览圆亦由 THEME_STYLE_SPECS 同步拓展；
+ *      与 sandtrix-vite 第 11 轮两仓同源。前 4 项 A13 CoreSpec 基线数值
+ *      一字未动，后 6 项为 MCU 生成器全量变体（非 ThemePicker 四选项），
+ *      Web 端无 Android overlay 权限门禁。「可点且全站主题真切换」成立。
  *    · Monochrome 开关接线 LabConfigState.isMonochrome（第 34 轮新增独立布
  *      尔，undefined 时回落 presetId 自带语义），buildM3Theme options.isMonochrome
  *      已在 resolveTheme 全链路生效。
@@ -89,8 +95,11 @@ interface AmbientBackdropProps {
 
 const LS_KEY = 'aosp-ripple-port/ambient';
 
-/** ColorProvider.kt styleList 四风格（见头注：rainbow/fruit_salad 不并入） */
-const STYLE_ORDER: ThemeStyleName[] = ['tonal_spot', 'spritz', 'vibrant', 'expressive'];
+/** 第 43 轮：4 项 ThemePicker styleList + 6 项 MCU 全量变体（见头注） */
+const STYLE_ORDER: ThemeStyleName[] = [
+  'tonal_spot', 'spritz', 'vibrant', 'expressive',
+  'monochromatic', 'rainbow', 'fidelity', 'content', 'fruit_salad', 'cmf',
+];
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {

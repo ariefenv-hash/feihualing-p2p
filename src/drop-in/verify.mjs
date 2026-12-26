@@ -69,6 +69,7 @@ const pp = readFileSync(join(DI, 'lib/publicPath.ts'), 'utf8');
 ok(!/import\.meta\.env/.test(pp.replace(/\/\*[\s\S]*?\*\//g, '')),
    'publicPath.ts 仍裸访问 import.meta.env（非 Vite 宿主编译会失败）');
 ok(/withBasePath/.test(pp), 'publicPath.ts 缺 withBasePath 导出');
+ok(pp.includes('return path.replace('), '无 base 时必须回落相对路径，禁止根绝对路径导致子路径预设图 404');
 
 // ⑤ 所有非 md/非 example 的 ts 文件都被 index 聚合（不留孤岛）
 const stems = new Set(tsFiles.map((p) => rel(p).replace(/\.(ts|tsx)$/, '')));

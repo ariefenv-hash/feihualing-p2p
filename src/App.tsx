@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { buildM3Theme, type M3ThemeTokens } from './drop-in/aosp/dynamicColor';
 import { getCacheStats } from './lib/poems';
+import { autoEnsurePersistence, refreshPersistence } from './lib/persistence';
 import {
   DEFAULT_APPEARANCE, readAppearance, writeAppearance, readWallpaper, writeWallpaper,
   clearWallpaper, processWallpaper, type Appearance,
@@ -57,6 +58,9 @@ export default function App() {
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
+
+  // 存储授权在应用挂载即启动：大厅也显示准确状态，自动失败时全局可见手动入口
+  useEffect(() => { void refreshPersistence(); autoEnsurePersistence(); }, []);
 
   const [a, setA] = useState<Appearance>(readAppearance);
   const [wallpaper, setWallpaper] = useState<string | null>(null);

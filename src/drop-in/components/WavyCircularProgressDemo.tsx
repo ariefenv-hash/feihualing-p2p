@@ -35,7 +35,8 @@
  *  src/aosp/materialShapes.ts（1780 行）已逐行移植 androidx RoundedPolygon /
  *  Cubic.circularArc / CornerRounding / Morph.match+asCubics。本组件改为直接消费
  *  该官方 Morph（FLOWER_MORPH），角部圆角与 smoothing 与源码同源，极径余弦近似退役。
- *  余下差异仅「弧长 LUT 采样精度」与「起点角相位」，均非网页端极限。
+ *  弧长 LUT 采样精度与起点角相位已由下方【本次终态修复】用官方 Cubic 裁切消解，
+ *  原「余下差异」标注撤销；不再存在该取舍项（绕道实现直接搬迁原生几何）。
  * 【本次终态修复】弧段直接裁切 Morph.asCubics() 的原生 Cubic 子段，
  *  不再重采样成折线或二次拟合；真 Chrome 逐帧验证折角连续性见 docs/report。
  *
